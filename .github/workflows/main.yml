@@ -1,0 +1,254 @@
+
+name: CYBER HAWK APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Create Android project
+        run: |
+          mkdir -p app/src/main/java/com/cyberhawk/scanner
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "CyberHawk"
+          include(":app")
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.cyberhawk.scanner'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.cyberhawk.scanner'
+                  minSdk 23
+                  targetSdk 28
+                  versionCode 3
+                  versionName '3.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <application
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:label="CYBER HAWK"
+                  android:usesCleartextTraffic="false">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/cyberhawk/scanner/MainActivity.java <<'EOF'
+          package com.cyberhawk.scanner;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.graphics.Color;
+          import android.view.Gravity;
+          import android.widget.*;
+          import java.net.URL;
+          import java.net.HttpURLConnection;
+
+          public class MainActivity extends Activity {
+
+              EditText urlInput;
+              TextView results;
+              Button scanButton;
+
+              @Override
+              protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(1);
+                  root.setPadding(24, 35, 24, 20);
+                  root.setBackgroundColor(Color.rgb(8,15,25));
+
+                  TextView title = new TextView(this);
+                  title.setText("CYBER HAWK");
+                  title.setTextSize(29);
+                  title.setTextColor(Color.rgb(0,255,150));
+                  title.setGravity(Gravity.CENTER);
+                  root.addView(title);
+
+                  TextView sub = new TextView(this);
+                  sub.setText("WEBSITE SECURITY SCANNER");
+                  sub.setTextColor(Color.WHITE);
+                  sub.setGravity(Gravity.CENTER);
+                  root.addView(sub);
+
+                  urlInput = new EditText(this);
+                  urlInput.setSingleLine(true);
+                  urlInput.setHint("https://example.com");
+                  urlInput.setTextColor(Color.WHITE);
+                  urlInput.setHintTextColor(Color.GRAY);
+                  root.addView(urlInput);
+
+                  scanButton = new Button(this);
+                  scanButton.setText("START SCAN");
+                  root.addView(scanButton);
+
+                  ScrollView scroll = new ScrollView(this);
+                  results = new TextView(this);
+                  results.setTextColor(Color.WHITE);
+                  results.setTextSize(15);
+                  results.setPadding(5,20,5,20);
+                  scroll.addView(results);
+
+                  root.addView(scroll,
+                      new LinearLayout.LayoutParams(-1,0,1));
+
+                  setContentView(root);
+
+                  results.setText(
+                      "Welcome to CYBER HAWK\n\n" +
+                      "Enter an authorized HTTPS website."
+                  );
+
+                  scanButton.setOnClickListener(v -> scan());
+              }
+
+              private void scan() {
+                  final String address =
+                      urlInput.getText().toString().trim();
+
+                  try {
+                      URL u = new URL(address);
+                      if (!"https".equals(u.getProtocol())
+                          || u.getHost().isEmpty()) {
+                          throw new Exception();
+                      }
+                  } catch (Exception e) {
+                      results.setText("Enter a valid HTTPS URL.");
+                      return;
+                  }
+
+                  scanButton.setEnabled(false);
+                  results.setText("Scanning...");
+
+                  new Thread(() -> {
+                      StringBuilder report = new StringBuilder();
+                      report.append("CYBER HAWK REPORT\n\n");
+                      report.append("Target: ").append(address);
+                      report.append("\n\n");
+
+                      try {
+                          URL u = new URL(address);
+                          HttpURLConnection c =
+                              (HttpURLConnection) u.openConnection();
+
+                          c.setRequestMethod("GET");
+                          c.setConnectTimeout(10000);
+                          c.setReadTimeout(10000);
+                          c.setInstanceFollowRedirects(false);
+
+                          int status = c.getResponseCode();
+
+                          report.append("SERVER STATUS\n");
+                          report.append("HTTP: ").append(status);
+                          report.append("\n\nSECURITY HEADERS\n");
+
+                          String[] headers = {
+                              "Strict-Transport-Security",
+                              "Content-Security-Policy",
+                              "X-Content-Type-Options",
+                              "X-Frame-Options",
+                              "Referrer-Policy"
+                          };
+
+                          for (String h : headers) {
+                              report.append(h).append(": ");
+                              report.append(
+                                  c.getHeaderField(h) == null
+                                  ? "NOT FOUND OR HIDDEN\n"
+                                  : "PRESENT\n"
+                              );
+                          }
+
+                          c.disconnect();
+
+                      } catch (Exception e) {
+                          report.append("\nConnection error: ")
+                              .append(e.getMessage());
+                      }
+
+                      report.append(
+                          "\n\nSQL Injection: NOT TESTED" +
+                          "\nXSS: NOT TESTED" +
+                          "\nAdmin login: NOT ATTEMPTED" +
+                          "\n\nBasic security check only."
+                      );
+
+                      runOnUiThread(() -> {
+                          results.setText(report.toString());
+                          scanButton.setEnabled(true);
+                      });
+
+                  }).start();
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CYBER-HAWK-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
